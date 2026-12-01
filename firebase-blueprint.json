@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user wellness profile, preferences, bilingual setting, and AI consent state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "age": { "type": "integer" },
+        "gender": { "type": "string", "enum": ["unspecified", "female", "male", "non_binary"] },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "language": { "type": "string", "enum": ["en", "bn"] },
+        "countryCulture": { "type": "string" },
+        "dietType": { "type": "string", "enum": ["balanced", "vegetarian", "pescatarian", "halal", "no_preference"] },
+        "allergies": { "type": "array" },
+        "favoriteFoods": { "type": "array" },
+        "restrictions": { "type": "array" },
+        "activityPattern": { "type": "string", "enum": ["lightly_active", "moderately_active", "active", "mostly_sedentary"] },
+        "bedtimeTarget": { "type": "string" },
+        "wakeTarget": { "type": "string" },
+        "waterGoalMl": { "type": "integer" },
+        "aiConsentGranted": { "type": "boolean" },
+        "saveChatHistory": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "darkModePreference": { "type": "string", "enum": ["system", "dark", "light"] },
+        "dailyAiUsageCount": { "type": "integer" },
+        "dailyAiUsageDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "language", "age", "aiConsentGranted", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "BmiLog": {
+      "title": "BmiLog",
+      "description": "BMI measurement history record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weightKg": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "bmiValue": { "type": "number" },
+        "ageAtEntry": { "type": "integer" },
+        "categoryLabel": { "type": "string" },
+        "unitSystem": { "type": "string", "enum": ["metric", "imperial"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "weightKg", "heightCm", "bmiValue", "ageAtEntry", "categoryLabel", "unitSystem", "createdAt"]
+    },
+    "HydrationLog": {
+      "title": "HydrationLog",
+      "description": "Daily water and hydration intake log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amountMl": { "type": "integer" },
+        "dateKey": { "type": "string" },
+        "drinkType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amountMl", "dateKey", "drinkType", "createdAt"]
+    },
+    "SleepLog": {
+      "title": "SleepLog",
+      "description": "Sleep diary and bedtime/wake-time log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "bedtime": { "type": "string" },
+        "wakeTime": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "qualityRating": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "bedtime", "wakeTime", "durationMinutes", "qualityRating", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Recreational movement and physical activity log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "activityType": { "type": "string" },
+        "title": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "enjoymentRating": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "activityType", "title", "durationMinutes", "enjoymentRating", "createdAt"]
+    },
+    "HabitItem": {
+      "title": "HabitItem",
+      "description": "Daily healthy habit with tracked completion dates.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "completedDates": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "titleBn", "iconKey", "completedDates", "createdAt", "updatedAt"]
+    },
+    "FavoriteMeal": {
+      "title": "FavoriteMeal",
+      "description": "Saved balanced meal suggestion.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "foodId": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nameBn": { "type": "string" },
+        "mealSlot": { "type": "string" },
+        "vegetarian": { "type": "boolean" },
+        "ingredients": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "foodId", "nameEn", "nameBn", "mealSlot", "vegetarian", "ingredients", "createdAt"]
+    },
+    "WeeklyWellnessPlan": {
+      "title": "WeeklyWellnessPlan",
+      "description": "Seven-day balanced wellness plan including meals, sleep, activity, hydration, and habits.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "weekStartDate": { "type": "string" },
+        "daysJson": { "type": "string" },
+        "sleepRoutine": { "type": "string" },
+        "activityPlan": { "type": "string" },
+        "hydrationNote": { "type": "string" },
+        "habitsList": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "weekStartDate", "daysJson", "sleepRoutine", "activityPlan", "hydrationNote", "habitsList", "createdAt", "updatedAt"]
+    },
+    "AiChatMessage": {
+      "title": "AiChatMessage",
+      "description": "VITA AI conversation message saved with user consent.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "content": { "type": "string" },
+        "language": { "type": "string", "enum": ["en", "bn"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "language", "createdAt"]
+    },
+    "NotificationSettings": {
+      "title": "NotificationSettings",
+      "description": "User-configurable wellness reminder preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "hydrationRemindersEnabled": { "type": "boolean" },
+        "bedtimeReminderEnabled": { "type": "boolean" },
+        "movementBreaksEnabled": { "type": "boolean" },
+        "mealRemindersEnabled": { "type": "boolean" },
+        "hydrationIntervalHours": { "type": "integer" },
+        "bedtimeHour": { "type": "integer" },
+        "bedtimeMinute": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "hydrationRemindersEnabled", "bedtimeReminderEnabled", "movementBreaksEnabled", "mealRemindersEnabled", "hydrationIntervalHours", "bedtimeHour", "bedtimeMinute", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User wellness profile and preferences."
+    },
+    "/users/{userId}/bmiLogs/{logId}": {
+      "schema": { "$ref": "#/entities/BmiLog" },
+      "description": "User BMI calculation history."
+    },
+    "/users/{userId}/hydrationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HydrationLog" },
+      "description": "User hydration log entries."
+    },
+    "/users/{userId}/sleepLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SleepLog" },
+      "description": "User sleep diary entries."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "User physical activity log entries."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitItem" },
+      "description": "User daily wellness habits."
+    },
+    "/users/{userId}/favoriteMeals/{mealId}": {
+      "schema": { "$ref": "#/entities/FavoriteMeal" },
+      "description": "User saved favorite meals."
+    },
+    "/users/{userId}/weeklyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/WeeklyWellnessPlan" },
+      "description": "User 7-day wellness plans."
+    },
+    "/users/{userId}/aiMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiChatMessage" },
+      "description": "Persisted VITA AI chat messages."
+    },
+    "/users/{userId}/notificationSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/NotificationSettings" },
+      "description": "User wellness notification settings."
+    }
+  }
+}

@@ -1,0 +1,287 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.userId is string &&
+        data.language in ['en', 'bn'] &&
+        data.age is int && data.age >= 2 && data.age <= 120 &&
+        data.aiConsentGranted is bool &&
+        data.onboardingCompleted is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+        (!('gender' in data) || data.gender in ['unspecified', 'female', 'male', 'non_binary']) &&
+        (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 40 && data.heightCm <= 260)) &&
+        (!('weightKg' in data) || (data.weightKg is number && data.weightKg >= 5 && data.weightKg <= 450)) &&
+        (!('countryCulture' in data) || (data.countryCulture is string && data.countryCulture.size() <= 80)) &&
+        (!('dietType' in data) || data.dietType in ['balanced', 'vegetarian', 'pescatarian', 'halal', 'no_preference']) &&
+        (!('allergies' in data) || isBoundedStringList(data.allergies, 15)) &&
+        (!('favoriteFoods' in data) || isBoundedStringList(data.favoriteFoods, 15)) &&
+        (!('restrictions' in data) || isBoundedStringList(data.restrictions, 15)) &&
+        (!('activityPattern' in data) || data.activityPattern in ['lightly_active', 'moderately_active', 'active', 'mostly_sedentary']) &&
+        (!('bedtimeTarget' in data) || (data.bedtimeTarget is string && data.bedtimeTarget.size() <= 10)) &&
+        (!('wakeTarget' in data) || (data.wakeTarget is string && data.wakeTarget.size() <= 10)) &&
+        (!('waterGoalMl' in data) || (data.waterGoalMl is int && data.waterGoalMl >= 500 && data.waterGoalMl <= 5000)) &&
+        (!('saveChatHistory' in data) || data.saveChatHistory is bool) &&
+        (!('darkModePreference' in data) || data.darkModePreference in ['system', 'dark', 'light']) &&
+        (!('dailyAiUsageCount' in data) || (data.dailyAiUsageCount is int && data.dailyAiUsageCount >= 0 && data.dailyAiUsageCount <= 500)) &&
+        (!('dailyAiUsageDate' in data) || (data.dailyAiUsageDate is string && data.dailyAiUsageDate.size() <= 16));
+    }
+
+    function isValidBmiLog(data, userId) {
+      return data.userId == userId &&
+        data.weightKg is number && data.weightKg > 0 && data.weightKg <= 500 &&
+        data.heightCm is number && data.heightCm >= 40 && data.heightCm <= 260 &&
+        data.bmiValue is number && data.bmiValue >= 5 && data.bmiValue <= 120 &&
+        data.ageAtEntry is int && data.ageAtEntry >= 2 && data.ageAtEntry <= 120 &&
+        data.categoryLabel is string && data.categoryLabel.size() >= 1 && data.categoryLabel.size() <= 80 &&
+        data.unitSystem in ['metric', 'imperial'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidHydrationLog(data, userId) {
+      return data.userId == userId &&
+        data.amountMl is int && data.amountMl >= 10 && data.amountMl <= 5000 &&
+        data.dateKey is string && data.dateKey.size() == 10 &&
+        data.drinkType is string && data.drinkType.size() >= 1 && data.drinkType.size() <= 40 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSleepLog(data, userId) {
+      return data.userId == userId &&
+        data.dateKey is string && data.dateKey.size() == 10 &&
+        data.bedtime is string && data.bedtime.size() >= 3 && data.bedtime.size() <= 12 &&
+        data.wakeTime is string && data.wakeTime.size() >= 3 && data.wakeTime.size() <= 12 &&
+        data.durationMinutes is int && data.durationMinutes >= 15 && data.durationMinutes <= 1440 &&
+        data.qualityRating is int && data.qualityRating >= 1 && data.qualityRating <= 5 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidActivityLog(data, userId) {
+      return data.userId == userId &&
+        data.dateKey is string && data.dateKey.size() == 10 &&
+        data.activityType is string && data.activityType.size() >= 1 && data.activityType.size() <= 40 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+        data.enjoymentRating is int && data.enjoymentRating >= 1 && data.enjoymentRating <= 5 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidHabitItem(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.titleBn is string && data.titleBn.size() >= 1 && data.titleBn.size() <= 160 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+        isBoundedStringList(data.completedDates, 90) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFavoriteMeal(data, userId) {
+      return data.userId == userId &&
+        data.foodId is string && data.foodId.size() >= 1 && data.foodId.size() <= 80 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 120 &&
+        data.nameBn is string && data.nameBn.size() >= 1 && data.nameBn.size() <= 160 &&
+        data.mealSlot is string && data.mealSlot.size() >= 1 && data.mealSlot.size() <= 40 &&
+        data.vegetarian is bool &&
+        isBoundedStringList(data.ingredients, 25) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidWeeklyPlan(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.weekStartDate is string && data.weekStartDate.size() == 10 &&
+        data.daysJson is string && data.daysJson.size() >= 2 && data.daysJson.size() <= 20000 &&
+        data.sleepRoutine is string && data.sleepRoutine.size() >= 1 && data.sleepRoutine.size() <= 600 &&
+        data.activityPlan is string && data.activityPlan.size() >= 1 && data.activityPlan.size() <= 600 &&
+        data.hydrationNote is string && data.hydrationNote.size() >= 1 && data.hydrationNote.size() <= 400 &&
+        isBoundedStringList(data.habitsList, 15) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiMessage(data, userId) {
+      return data.userId == userId &&
+        data.role in ['user', 'model'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+        data.language in ['en', 'bn'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidNotificationSettings(data, userId) {
+      return data.userId == userId &&
+        data.hydrationRemindersEnabled is bool &&
+        data.bedtimeReminderEnabled is bool &&
+        data.movementBreaksEnabled is bool &&
+        data.mealRemindersEnabled is bool &&
+        data.hydrationIntervalHours is int && data.hydrationIntervalHours >= 1 && data.hydrationIntervalHours <= 8 &&
+        data.bedtimeHour is int && data.bedtimeHour >= 0 && data.bedtimeHour <= 23 &&
+        data.bedtimeMinute is int && data.bedtimeMinute >= 0 && data.bedtimeMinute <= 59 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'language', 'age', 'aiConsentGranted', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'age', 'gender', 'heightCm', 'weightKg', 'language', 'countryCulture', 'dietType', 'allergies', 'favoriteFoods', 'restrictions', 'activityPattern', 'bedtimeTarget', 'wakeTarget', 'waterGoalMl', 'aiConsentGranted', 'saveChatHistory', 'onboardingCompleted', 'darkModePreference', 'dailyAiUsageCount', 'dailyAiUsageDate', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'age', 'gender', 'heightCm', 'weightKg', 'language', 'countryCulture', 'dietType', 'allergies', 'favoriteFoods', 'restrictions', 'activityPattern', 'bedtimeTarget', 'wakeTarget', 'waterGoalMl', 'aiConsentGranted', 'saveChatHistory', 'onboardingCompleted', 'darkModePreference', 'dailyAiUsageCount', 'dailyAiUsageDate', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /bmiLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'weightKg', 'heightCm', 'bmiValue', 'ageAtEntry', 'categoryLabel', 'unitSystem', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'weightKg', 'heightCm', 'bmiValue', 'ageAtEntry', 'categoryLabel', 'unitSystem', 'createdAt']) &&
+                         isValidBmiLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /hydrationLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'amountMl', 'dateKey', 'drinkType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'amountMl', 'dateKey', 'drinkType', 'createdAt']) &&
+                         isValidHydrationLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /sleepLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'dateKey', 'bedtime', 'wakeTime', 'durationMinutes', 'qualityRating', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dateKey', 'bedtime', 'wakeTime', 'durationMinutes', 'qualityRating', 'notes', 'createdAt']) &&
+                         isValidSleepLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /activityLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'dateKey', 'activityType', 'title', 'durationMinutes', 'enjoymentRating', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dateKey', 'activityType', 'title', 'durationMinutes', 'enjoymentRating', 'notes', 'createdAt']) &&
+                         isValidActivityLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /habits/{habitId} {
+        allow get: if isOwner(userId) && isValidId(habitId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(habitId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'titleBn', 'iconKey', 'completedDates', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'titleBn', 'iconKey', 'completedDates', 'createdAt', 'updatedAt']) &&
+                         isValidHabitItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(habitId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidHabitItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleBn', 'iconKey', 'completedDates', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(habitId);
+      }
+
+      match /favoriteMeals/{mealId} {
+        allow get: if isOwner(userId) && isValidId(mealId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(mealId) &&
+                         incoming().keys().hasAll(['userId', 'foodId', 'nameEn', 'nameBn', 'mealSlot', 'vegetarian', 'ingredients', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'foodId', 'nameEn', 'nameBn', 'mealSlot', 'vegetarian', 'ingredients', 'notes', 'createdAt']) &&
+                         isValidFavoriteMeal(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(mealId);
+      }
+
+      match /weeklyPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(planId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'weekStartDate', 'daysJson', 'sleepRoutine', 'activityPlan', 'hydrationNote', 'habitsList', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'weekStartDate', 'daysJson', 'sleepRoutine', 'activityPlan', 'hydrationNote', 'habitsList', 'createdAt', 'updatedAt']) &&
+                         isValidWeeklyPlan(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(planId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidWeeklyPlan(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'daysJson', 'sleepRoutine', 'activityPlan', 'hydrationNote', 'habitsList', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /aiMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'role', 'content', 'language', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'content', 'language', 'createdAt']) &&
+                         isValidAiMessage(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /notificationSettings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(settingId) &&
+                         incoming().keys().hasAll(['userId', 'hydrationRemindersEnabled', 'bedtimeReminderEnabled', 'movementBreaksEnabled', 'mealRemindersEnabled', 'hydrationIntervalHours', 'bedtimeHour', 'bedtimeMinute', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'hydrationRemindersEnabled', 'bedtimeReminderEnabled', 'movementBreaksEnabled', 'mealRemindersEnabled', 'hydrationIntervalHours', 'bedtimeHour', 'bedtimeMinute', 'updatedAt']) &&
+                         isValidNotificationSettings(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(settingId) &&
+                         incoming().userId == existing().userId &&
+                         isValidNotificationSettings(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['hydrationRemindersEnabled', 'bedtimeReminderEnabled', 'movementBreaksEnabled', 'mealRemindersEnabled', 'hydrationIntervalHours', 'bedtimeHour', 'bedtimeMinute', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+    }
+  }
+}

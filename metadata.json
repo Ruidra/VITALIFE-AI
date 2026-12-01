@@ -1,0 +1,6 @@
+{
+  "name": "VITALIFE AI",
+  "description": "Your Intelligent Personal Wellness Companion with bilingual English/Bangla support, Gemini AI coaching, nutrition, sleep, activity, BMI, and hydration tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

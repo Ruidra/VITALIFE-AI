@@ -90,8 +90,9 @@ fun VitaAiScreen(
     }
 
     LaunchedEffect(messages.size, streamingText) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
+        val totalItems = messages.size + if (streamingText != null) 1 else 0
+        if (totalItems > 0) {
+            listState.animateScrollToItem(totalItems - 1)
         }
     }
 

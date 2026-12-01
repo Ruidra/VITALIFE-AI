@@ -249,8 +249,8 @@ class WellnessRepository(
             val raw = mutableMapOf<String, Any?>(
                 "userId" to uid,
                 "dateKey" to log.dateKey.take(10),
-                "bedtime" to log.bedtime.take(12),
-                "wakeTime" to log.wakeTime.take(12),
+                "bedtime" to log.bedtime.trim().take(12).ifBlank { "22:30" }.let { if (it.length < 3) "22:30" else it },
+                "wakeTime" to log.wakeTime.trim().take(12).ifBlank { "06:30" }.let { if (it.length < 3) "06:30" else it },
                 "durationMinutes" to log.durationMinutes.coerceIn(15, 1440),
                 "qualityRating" to log.qualityRating.coerceIn(1, 5),
                 "notes" to log.notes.take(400).takeIf { it.isNotBlank() },
@@ -425,16 +425,25 @@ class WellnessRepository(
         val docRef = if (plan.id.isNotBlank()) col.document(plan.id) else col.document()
         return try {
             val uid = requireVerifiedUid(userId)
+            val safeWeekDate = plan.weekStartDate.trim().take(10).let {
+                if (it.length == 10) it else "2026-01-01"
+            }
+            val safeDaysJson = plan.daysJson.trim().take(20000).let {
+                if (it.length >= 2) it else "[]"
+            }
+            val safeSleepRoutine = plan.sleepRoutine.trim().take(600).ifBlank { "Consistent sleep wind-down routine" }
+            val safeActivityPlan = plan.activityPlan.trim().take(600).ifBlank { "Daily enjoyable movement" }
+            val safeHydrationNote = plan.hydrationNote.trim().take(400).ifBlank { "Stay comfortably hydrated" }
             if (plan.id.isBlank()) {
                 docRef.set(
                     mapOf(
                         "userId" to uid,
                         "title" to plan.title.take(120).ifBlank { "7-Day Wellness Plan" },
-                        "weekStartDate" to plan.weekStartDate.take(10),
-                        "daysJson" to plan.daysJson.take(20000),
-                        "sleepRoutine" to plan.sleepRoutine.take(600),
-                        "activityPlan" to plan.activityPlan.take(600),
-                        "hydrationNote" to plan.hydrationNote.take(400),
+                        "weekStartDate" to safeWeekDate,
+                        "daysJson" to safeDaysJson,
+                        "sleepRoutine" to safeSleepRoutine,
+                        "activityPlan" to safeActivityPlan,
+                        "hydrationNote" to safeHydrationNote,
                         "habitsList" to plan.habitsList.take(15),
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
@@ -443,11 +452,11 @@ class WellnessRepository(
             } else {
                 docRef.update(
                     mapOf(
-                        "title" to plan.title.take(120),
-                        "daysJson" to plan.daysJson.take(20000),
-                        "sleepRoutine" to plan.sleepRoutine.take(600),
-                        "activityPlan" to plan.activityPlan.take(600),
-                        "hydrationNote" to plan.hydrationNote.take(400),
+                        "title" to plan.title.take(120).ifBlank { "7-Day Wellness Plan" },
+                        "daysJson" to safeDaysJson,
+                        "sleepRoutine" to safeSleepRoutine,
+                        "activityPlan" to safeActivityPlan,
+                        "hydrationNote" to safeHydrationNote,
                         "habitsList" to plan.habitsList.take(15),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )

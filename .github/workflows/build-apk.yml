@@ -90,6 +90,16 @@ jobs:
           fi
           echo "Verified temporary debug keystore exists."
 
+      - name: Verify Firebase config
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f "app/google-services.json" ] || [ ! -s "app/google-services.json" ]; then
+            echo "::error::Missing app/google-services.json in this repository. Without it, Google Services cannot generate R.string.default_web_client_id and Firebase Auth/Firestore/AI Logic will not compile or run. Copy app/google-services.json from your AI Studio project into app/google-services.json and push it to your repository."
+            exit 1
+          fi
+          echo "Verified app/google-services.json is present."
+
       - name: Build debug APK
         shell: bash
         run: |

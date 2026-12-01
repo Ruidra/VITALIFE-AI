@@ -91,14 +91,22 @@ jobs:
           echo "Verified temporary debug keystore exists."
 
       - name: Verify Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         shell: bash
         run: |
           set -euo pipefail
           if [ ! -f "app/google-services.json" ] || [ ! -s "app/google-services.json" ]; then
-            echo "::error::Missing app/google-services.json in this repository. Without it, Google Services cannot generate R.string.default_web_client_id and Firebase Auth/Firestore/AI Logic will not compile or run. Copy app/google-services.json from your AI Studio project into app/google-services.json and push it to your repository."
-            exit 1
+            if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Configured app/google-services.json from GOOGLE_SERVICES_JSON secret."
+            else
+              echo "::error::Missing app/google-services.json in your GitHub repo and GOOGLE_SERVICES_JSON secret is not set. Download app/google-services.json from AI Studio and either upload it to app/google-services.json in your GitHub repository OR paste its JSON into GitHub Repo Settings -> Secrets and variables -> Actions -> GOOGLE_SERVICES_JSON."
+              exit 1
+            fi
+          else
+            echo "Verified app/google-services.json is present."
           fi
-          echo "Verified app/google-services.json is present."
 
       - name: Build debug APK
         shell: bash

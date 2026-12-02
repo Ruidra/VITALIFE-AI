@@ -312,6 +312,7 @@ private fun MainWellnessScaffold(
     val aiMeals by viewModel.aiMeals.collectAsStateWithLifecycle()
     val aiMealsLoading by viewModel.aiMealsLoading.collectAsStateWithLifecycle()
     val aiMealsError by viewModel.aiMealsError.collectAsStateWithLifecycle()
+    val aiMealsGeneratedByAi by viewModel.aiMealsGeneratedByAi.collectAsStateWithLifecycle()
     val savedAiMessages by viewModel.aiMessages.collectAsStateWithLifecycle()
     val localAiMessages by viewModel.localChatMessages.collectAsStateWithLifecycle()
     val streamingAiText by viewModel.streamingAiText.collectAsStateWithLifecycle()
@@ -320,6 +321,13 @@ private fun MainWellnessScaffold(
     val dailyAiUsage by viewModel.dailyAiUsage.collectAsStateWithLifecycle()
     val weeklyPlanLoading by viewModel.weeklyPlanLoading.collectAsStateWithLifecycle()
     val weeklyPlanError by viewModel.weeklyPlanError.collectAsStateWithLifecycle()
+    val dailyDecision by viewModel.dailyDecision.collectAsStateWithLifecycle()
+    val dailyDecisionLoading by viewModel.dailyDecisionLoading.collectAsStateWithLifecycle()
+    val dailyDecisionError by viewModel.dailyDecisionError.collectAsStateWithLifecycle()
+    val smartSearchResults by viewModel.smartSearchResults.collectAsStateWithLifecycle()
+    val smartSearchActive by viewModel.smartSearchActive.collectAsStateWithLifecycle()
+    val smartSearchLoading by viewModel.smartSearchLoading.collectAsStateWithLifecycle()
+    val smartSearchError by viewModel.smartSearchError.collectAsStateWithLifecycle()
     val notificationSettings by viewModel.notificationSettings.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
 
@@ -428,6 +436,10 @@ private fun MainWellnessScaffold(
                                 activityLogs = activityLogs,
                                 habits = habits,
                                 featuredMeal = aiMeals.firstOrNull(),
+                                dailyDecision = dailyDecision,
+                                dailyDecisionLoading = dailyDecisionLoading,
+                                dailyDecisionError = dailyDecisionError,
+                                onRunDailyDecision = { viewModel.runDailyWellnessDecision() },
                                 onAddWater = { ml -> viewModel.addHydration(ml) },
                                 onToggleHabit = { viewModel.toggleHabit(it) },
                                 onAddHabit = { t, tBn, icon -> viewModel.addHabit(t, tBn, icon) },
@@ -460,7 +472,14 @@ private fun MainWellnessScaffold(
                                 aiMeals = aiMeals,
                                 aiMealsLoading = aiMealsLoading,
                                 aiMealsError = aiMealsError,
+                                aiMealsGeneratedByAi = aiMealsGeneratedByAi,
                                 favorites = favoriteMeals,
+                                smartSearchResults = smartSearchResults,
+                                smartSearchActive = smartSearchActive,
+                                smartSearchLoading = smartSearchLoading,
+                                smartSearchError = smartSearchError,
+                                onSmartSearch = { query, candidates -> viewModel.runSmartFoodMatch(query, candidates) },
+                                onClearSmartSearch = { viewModel.clearSmartFoodMatch() },
                                 onGenerateAllMeals = { veg, budget -> viewModel.generateAiMeals(veg, budget, null) },
                                 onReplaceMeal = { slot, veg, budget -> viewModel.generateAiMeals(veg, budget, slot) },
                                 onToggleFavorite = { viewModel.toggleFavoriteMeal(it) },
@@ -514,6 +533,7 @@ private fun MainWellnessScaffold(
                                 errorMessage = chatError,
                                 dailyUsage = dailyAiUsage,
                                 onSendMessage = { viewModel.sendChatPrompt(it) },
+                                onRetryLast = { viewModel.retryLastChatPrompt() },
                                 onEnableConsent = { viewModel.updateAiConsent(true) },
                                 onClearChat = { viewModel.clearChatHistory() }
                             )

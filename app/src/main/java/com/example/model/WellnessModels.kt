@@ -228,6 +228,31 @@ data class BmiResult(
     val educationalNoteBn: String
 )
 
+enum class DailyDecisionVerdict {
+    THRIVING,
+    STEADY,
+    NEEDS_ATTENTION
+}
+
+data class DailyDecisionRubric(
+    val verdict: DailyDecisionVerdict,
+    val balanceScore: Int,
+    val hydrationPassed: Boolean,
+    val sleepPassed: Boolean,
+    val movementPassed: Boolean,
+    val categoryTagEn: String,
+    val categoryTagBn: String,
+    val nextDecisionEn: String,
+    val nextDecisionBn: String
+)
+
+data class MealMatchResult(
+    val meal: MealSuggestion,
+    val matchScore: Int,
+    val reasonEn: String,
+    val reasonBn: String
+)
+
 object BmiCalculator {
     fun calculate(heightCm: Double, weightKg: Double, age: Int): BmiResult {
         val safeHeightM = (heightCm / 100.0).coerceAtLeast(0.4)

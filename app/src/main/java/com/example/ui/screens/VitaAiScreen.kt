@@ -20,10 +20,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.core.AppLanguage
 import com.example.data.DAILY_AI_LIMIT
@@ -66,6 +70,7 @@ fun VitaAiScreen(
     errorMessage: String?,
     dailyUsage: Int,
     onSendMessage: (String) -> Unit,
+    onRetryLast: () -> Unit,
     onEnableConsent: () -> Unit,
     onClearChat: () -> Unit
 ) {
@@ -75,6 +80,7 @@ fun VitaAiScreen(
 
     val quickPrompts = if (language == AppLanguage.BN) {
         listOf(
+            "আজকের আমার পানি, ঘুম ও ব্যায়াম দেখে ৩টি সহজ পরামর্শ দাও।",
             "আমার জন্য স্বাস্থ্যকর সকালের নাস্তা সাজেস্ট করো।",
             "সাশ্রয়ী বাংলাদেশি খাবারে সুষম মেনু দাও।",
             "আমার ঘুমের রুটিন কীভাবে ভালো করতে পারি?",
@@ -82,6 +88,7 @@ fun VitaAiScreen(
         )
     } else {
         listOf(
+            "Check my wellness stats today and give 3 quick tips.",
             "Suggest balanced meals using affordable Bangladeshi foods.",
             "How can I improve my sleep routine?",
             "Healthy Bangladeshi breakfast with egg or dal substitutions",
@@ -93,6 +100,14 @@ fun VitaAiScreen(
         val totalItems = messages.size + if (streamingText != null) 1 else 0
         if (totalItems > 0) {
             listState.animateScrollToItem(totalItems - 1)
+        }
+    }
+
+    fun submitInput() {
+        if (!isLoading && inputText.isNotBlank()) {
+            val toSend = inputText
+            inputText = ""
+            onSendMessage(toSend)
         }
     }
 
@@ -161,7 +176,8 @@ fun VitaAiScreen(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(quickPrompts) { prompt ->
                     AssistChip(
-                        onClick = { onSendMessage(prompt) },
+                        onClick = { if (!isLoading) onSendMessage(prompt) },
+                        enabled = !isLoading,
                         label = { Text(prompt, maxLines = 1) }
                     )
                 }
@@ -207,12 +223,33 @@ fun VitaAiScreen(
             }
 
             if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ext.coralAlert,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    borderColor = ext.coralAlert.copy(alpha = 0.65f),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = errorMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.coralAlert,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = onRetryLast,
+                            enabled = !isLoading,
+                            modifier = Modifier.testTag("vita_ai_retry_btn")
+                        ) {
+                            Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(16.dp), tint = ext.cyanAccent)
+                            Spacer(Modifier.width(4.dp))
+                            Text(strings.retry, color = ext.cyanAccent)
+                        }
+                    }
+                }
             }
 
             Row(
@@ -223,16 +260,14 @@ fun VitaAiScreen(
                     value = inputText,
                     onValueChange = { inputText = it.take(1500) },
                     placeholder = { Text(strings.vitaAiPlaceholder) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { submitInput() }),
                     modifier = Modifier.weight(1f).testTag("vita_ai_input"),
                     maxLines = 4
                 )
                 Spacer(Modifier.width(8.dp))
                 IconButton(
-                    onClick = {
-                        val toSend = inputText
-                        inputText = ""
-                        onSendMessage(toSend)
-                    },
+                    onClick = { submitInput() },
                     enabled = !isLoading && inputText.isNotBlank(),
                     modifier = Modifier
                         .size(52.dp)
@@ -288,4 +323,3 @@ private fun ChatBubble(isUser: Boolean, text: String) {
         }
     }
 }
-

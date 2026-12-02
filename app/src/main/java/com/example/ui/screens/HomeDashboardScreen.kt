@@ -27,8 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -70,6 +73,8 @@ import com.example.core.AppLanguage
 import com.example.core.ThemeMode
 import com.example.i18n.AppStrings
 import com.example.model.ActivityLog
+import com.example.model.DailyDecisionRubric
+import com.example.model.DailyDecisionVerdict
 import com.example.model.HabitItem
 import com.example.model.HydrationLog
 import com.example.model.MealSuggestion
@@ -94,6 +99,10 @@ fun HomeDashboardScreen(
     activityLogs: List<ActivityLog>,
     habits: List<HabitItem>,
     featuredMeal: MealSuggestion?,
+    dailyDecision: DailyDecisionRubric?,
+    dailyDecisionLoading: Boolean,
+    dailyDecisionError: String?,
+    onRunDailyDecision: () -> Unit,
     onAddWater: (Int) -> Unit,
     onToggleHabit: (HabitItem) -> Unit,
     onAddHabit: (title: String, titleBn: String, iconKey: String) -> Unit,
@@ -284,6 +293,18 @@ fun HomeDashboardScreen(
                     }
                 }
             }
+        }
+
+        item {
+            AiDecisionRubricCard(
+                decision = dailyDecision,
+                isLoading = dailyDecisionLoading,
+                errorMessage = dailyDecisionError,
+                strings = strings,
+                language = language,
+                onEvaluate = onRunDailyDecision,
+                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp)
+            )
         }
 
         item {
@@ -639,5 +660,163 @@ private fun habitIcon(key: String): ImageVector = when (key) {
     "nutrition" -> Icons.Filled.Restaurant
     "sleep" -> Icons.Filled.Bedtime
     else -> Icons.Filled.CheckCircle
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AiDecisionRubricCard(
+    decision: DailyDecisionRubric?,
+    isLoading: Boolean,
+    errorMessage: String?,
+    strings: AppStrings,
+    language: AppLanguage,
+    onEvaluate: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val ext = LocalVitalifeColors.current
+    GlassCard(
+        modifier = modifier,
+        borderColor = ext.violetAccent.copy(alpha = 0.45f)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.AutoAwesome, null, tint = ext.violetAccent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = strings.aiDecideTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            FilledTonalButton(
+                onClick = onEvaluate,
+                enabled = !isLoading,
+                modifier = Modifier.testTag("home_ai_decide_btn")
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(strings.aiDecideAction)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        if (errorMessage != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ext.coralAlert,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onEvaluate) {
+                    Text(strings.retry, color = ext.cyanAccent)
+                }
+            }
+        } else if (decision == null) {
+            Text(
+                text = strings.aiDecideHint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            val (verdictLabel, verdictColor) = when (decision.verdict) {
+                DailyDecisionVerdict.THRIVING -> strings.verdictThriving to ext.mintSuccess
+                DailyDecisionVerdict.STEADY -> strings.verdictSteady to ext.cyanAccent
+                DailyDecisionVerdict.NEEDS_ATTENTION -> strings.verdictNeedsAttention to ext.amberWarning
+            }
+            val categoryLabel = if (language == AppLanguage.BN) decision.categoryTagBn else decision.categoryTagEn
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(verdictColor.copy(alpha = 0.18f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "${decision.balanceScore}/100 • $verdictLabel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = verdictColor,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ext.violetAccent.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = categoryLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ext.violetAccent
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                RubricCheckChip(label = strings.checkHydration, passed = decision.hydrationPassed)
+                RubricCheckChip(label = strings.checkSleep, passed = decision.sleepPassed)
+                RubricCheckChip(label = strings.checkMovement, passed = decision.movementPassed)
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = if (language == AppLanguage.BN) decision.nextDecisionBn else decision.nextDecisionEn,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun RubricCheckChip(label: String, passed: Boolean) {
+    val ext = LocalVitalifeColors.current
+    val tint = if (passed) ext.mintSuccess else ext.coralAlert
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(tint.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = if (passed) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = tint,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
 }
 

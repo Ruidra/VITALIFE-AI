@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,12 +47,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.AppLanguage
+import com.example.core.WellnessNotifications
 import com.example.i18n.AppStrings
 import com.example.model.NotificationSettings
 import com.example.model.SleepLog
@@ -153,6 +159,10 @@ fun SleepScreen(
         }
 
         item {
+            val context = LocalContext.current
+            val sleepNotifLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { /* state already saved; system permission updated */ }
             GlassCard(modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -166,7 +176,14 @@ fun SleepScreen(
                     }
                     Switch(
                         checked = notificationSettings.bedtimeReminderEnabled,
-                        onCheckedChange = onToggleBedtimeReminder,
+                        onCheckedChange = { enabled ->
+                            onToggleBedtimeReminder(enabled)
+                            if (enabled && !WellnessNotifications.hasNotificationPermission(context) &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                            ) {
+                                sleepNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
                         modifier = Modifier.testTag("sleep_reminder_switch")
                     )
                 }

@@ -1,8 +1,10 @@
 package com.example
 
 import com.example.core.AppLanguage
+import com.example.data.VitaAiService
 import com.example.i18n.AppStrings
 import com.example.i18n.stringsFor
+import com.example.model.AiChatMessage
 import com.example.model.BangladeshiFoodLibrary
 import com.example.model.BmiCalculator
 import org.junit.Assert.assertEquals
@@ -69,5 +71,69 @@ class VitalifeUnitTest {
                 assertTrue("BN field ${field.name} should not be blank", bnVal.isNotBlank())
             }
     }
+
+    @Test
+    fun `sanitizeChatHistory strips leading model, merges consecutive roles, and strips trailing user`() {
+        val raw = listOf(
+            AiChatMessage(id = "1", role = "model", content = "Stray intro"),
+            AiChatMessage(id = "2", role = "user", content = "Hi"),
+            AiChatMessage(id = "3", role = "user", content = "Quick lunch?"),
+            AiChatMessage(id = "4", role = "model", content = "Try rice, dal, and fish."),
+            AiChatMessage(id = "5", role = "user", content = "Failed attempt with no reply")
+        )
+        val sanitized = VitaAiService.sanitizeChatHistory(raw)
+        assertEquals(2, sanitized.size)
+        assertEquals("user" to "Hi\nQuick lunch?", sanitized[0])
+        assertEquals("model" to "Try rice, dal, and fish.", sanitized[1])
+    }
+
+    @Test
+    fun `sanitizeChatHistory drops single dangling user message after failed first turn`() {
+        val raw = listOf(
+            AiChatMessage(id = "1", role = "user", content = "First attempt failed")
+        )
+        val sanitized = VitaAiService.sanitizeChatHistory(raw)
+        assertTrue(sanitized.isEmpty())
+    }
+
+    @Test
+    fun `normalizeDecisionRubric parses rubric checks, clamps score, and maps verdict`() {
+        val parsed = VitaAiService.normalizeDecisionRubric(
+            verdictRaw = "THRIVING",
+            balanceScoreRaw = 115,
+            hydrationPassed = true,
+            sleepPassed = true,
+            movementPassed = false,
+            categoryTagEnRaw = "Strong Hydration",
+            categoryTagBnRaw = "চমৎকার পানি পান",
+            nextDecisionEnRaw = "Enjoy a 15-minute evening walk.",
+            nextDecisionBnRaw = "বিকেলে ১৫ মিনিট হাঁটুন।",
+            language = AppLanguage.EN
+        )
+        assertEquals(com.example.model.DailyDecisionVerdict.THRIVING, parsed.verdict)
+        assertEquals(100, parsed.balanceScore)
+        assertTrue(parsed.hydrationPassed)
+        assertTrue(parsed.sleepPassed)
+        assertFalse(parsed.movementPassed)
+        assertEquals("Strong Hydration", parsed.categoryTagEn)
+        assertEquals("বিকেলে ১৫ মিনিট হাঁটুন।", parsed.nextDecisionBn)
+    }
+
+    @Test
+    fun `rankSmartMatches sorts descending, deduplicates ids, and ignores unknown ids`() {
+        val raw = listOf(
+            VitaAiService.Companion.RawMatchCandidate("unknown_id", 99, "Ignore me", "বাদ"),
+            VitaAiService.Companion.RawMatchCandidate("bd_guava_muri_chana", 78, "Affordable snack", "সাশ্রয়ী"),
+            VitaAiService.Companion.RawMatchCandidate("bd_rice_dal_rui", 94, "Iron-rich lal shak & rui", "আয়রনসমৃদ্ধ লাল শাক"),
+            VitaAiService.Companion.RawMatchCandidate("bd_rice_dal_rui", 50, "Duplicate", "ডুপ্লিকেট")
+        )
+        val matches = VitaAiService.rankSmartMatches(raw, BangladeshiFoodLibrary.items, AppLanguage.EN)
+        assertEquals(2, matches.size)
+        assertEquals("bd_rice_dal_rui", matches[0].meal.id)
+        assertEquals(94, matches[0].matchScore)
+        assertEquals("bd_guava_muri_chana", matches[1].meal.id)
+        assertEquals(78, matches[1].matchScore)
+    }
 }
+
 

@@ -141,7 +141,20 @@ data class AppStrings(
     val startTimer: String,
     val pauseTimer: String,
     val completeAndLog: String,
-    val savedFeedback: String
+    val savedFeedback: String,
+    val aiDecideTitle: String,
+    val aiDecideAction: String,
+    val aiDecideHint: String,
+    val verdictThriving: String,
+    val verdictSteady: String,
+    val verdictNeedsAttention: String,
+    val checkHydration: String,
+    val checkSleep: String,
+    val checkMovement: String,
+    val smartMatchAction: String,
+    val smartMatchLoading: String,
+    val smartMatchHint: String,
+    val clearSmartMatch: String
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
@@ -288,7 +301,20 @@ val EnglishStrings = AppStrings(
     startTimer = "Start 2m Break",
     pauseTimer = "Pause",
     completeAndLog = "Complete & Log",
-    savedFeedback = "Saved to your wellness log!"
+    savedFeedback = "Saved to your wellness log!",
+    aiDecideTitle = "AI Wellness Check & Decide",
+    aiDecideAction = "Score & Decide",
+    aiDecideHint = "Tap Score & Decide for an AI yes/no check on hydration, sleep, and movement plus your top next step.",
+    verdictThriving = "Thriving",
+    verdictSteady = "Steady",
+    verdictNeedsAttention = "Needs Boost",
+    checkHydration = "Hydration",
+    checkSleep = "Sleep",
+    checkMovement = "Movement",
+    smartMatchAction = "Smart Match",
+    smartMatchLoading = "Matching...",
+    smartMatchHint = "Semantic AI match active — ranked by intent, diet & allergies.",
+    clearSmartMatch = "Reset"
 )
 
 val BanglaStrings = AppStrings(
@@ -430,5 +456,18 @@ val BanglaStrings = AppStrings(
     startTimer = "২ মিনিট শুরু করুন",
     pauseTimer = "বিরতি",
     completeAndLog = "সম্পন্ন ও সংরক্ষণ",
-    savedFeedback = "আপনার সুস্থতার লগে সংরক্ষিত হয়েছে!"
+    savedFeedback = "আপনার সুস্থতার লগে সংরক্ষিত হয়েছে!",
+    aiDecideTitle = "এআই সুস্থতা মূল্যায়ন ও সিদ্ধান্ত",
+    aiDecideAction = "স্কোর ও সিদ্ধান্ত",
+    aiDecideHint = "পানি, ঘুম ও ব্যায়ামের হ্যাঁ/না যাচাই এবং পরবর্তী সেরা পদক্ষেপ জানতে স্কোর ও সিদ্ধান্তে ট্যাপ করুন।",
+    verdictThriving = "চমৎকার গতি",
+    verdictSteady = "স্থিতিশীল",
+    verdictNeedsAttention = "মনোযোগ প্রয়োজন",
+    checkHydration = "পানি পান",
+    checkSleep = "ঘুম",
+    checkMovement = "শরীরচর্চা",
+    smartMatchAction = "স্মার্ট ম্যাচ",
+    smartMatchLoading = "মিল খোঁজা হচ্ছে...",
+    smartMatchHint = "স্মার্ট এআই ম্যাচ সক্রিয় — চাহিদা, খাদ্যাভ্যাস ও অ্যালার্জি অনুযায়ী সাজানো।",
+    clearSmartMatch = "রিসেট"
 )

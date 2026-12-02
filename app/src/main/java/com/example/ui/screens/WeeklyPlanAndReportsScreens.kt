@@ -144,7 +144,21 @@ fun WeeklyPlanScreen(
                     )
                     if (errorMessage != null) {
                         Spacer(Modifier.height(6.dp))
-                        Text(errorMessage, color = ext.coralAlert, style = MaterialTheme.typography.bodyMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = errorMessage,
+                                color = ext.coralAlert,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onGeneratePlan, enabled = !isLoading) {
+                                Text(strings.retry, color = ext.cyanAccent)
+                            }
+                        }
                     }
                 }
             }

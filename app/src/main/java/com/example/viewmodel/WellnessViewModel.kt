@@ -11,6 +11,7 @@ import com.example.core.WellnessReminderScheduler
 import com.example.core.unwrapFirestoreError
 import com.example.data.DAILY_AI_LIMIT
 import com.example.data.VitaAiService
+import com.example.data.WellnessContextSnapshot
 import com.example.data.WellnessRepository
 import com.example.i18n.stringsFor
 import com.example.model.ActivityLog
@@ -18,9 +19,11 @@ import com.example.model.AiChatMessage
 import com.example.model.BangladeshiFoodLibrary
 import com.example.model.BmiCalculator
 import com.example.model.BmiLog
+import com.example.model.DailyDecisionRubric
 import com.example.model.FavoriteMeal
 import com.example.model.HabitItem
 import com.example.model.HydrationLog
+import com.example.model.MealMatchResult
 import com.example.model.MealSuggestion
 import com.example.model.NotificationSettings
 import com.example.model.SleepLog
@@ -140,6 +143,9 @@ class WellnessViewModel(
     private val _aiMealsError = MutableStateFlow<String?>(null)
     val aiMealsError: StateFlow<String?> = _aiMealsError.asStateFlow()
 
+    private val _aiMealsGeneratedByAi = MutableStateFlow(false)
+    val aiMealsGeneratedByAi: StateFlow<Boolean> = _aiMealsGeneratedByAi.asStateFlow()
+
     private val _streamingAiText = MutableStateFlow<String?>(null)
     val streamingAiText: StateFlow<String?> = _streamingAiText.asStateFlow()
 
@@ -148,6 +154,8 @@ class WellnessViewModel(
 
     private val _chatError = MutableStateFlow<String?>(null)
     val chatError: StateFlow<String?> = _chatError.asStateFlow()
+
+    private var lastChatPrompt: String? = null
 
     private val _localChatMessages = MutableStateFlow<List<AiChatMessage>>(emptyList())
     val localChatMessages: StateFlow<List<AiChatMessage>> = _localChatMessages.asStateFlow()
@@ -158,11 +166,54 @@ class WellnessViewModel(
     private val _weeklyPlanError = MutableStateFlow<String?>(null)
     val weeklyPlanError: StateFlow<String?> = _weeklyPlanError.asStateFlow()
 
+    private val _dailyDecision = MutableStateFlow<DailyDecisionRubric?>(null)
+    val dailyDecision: StateFlow<DailyDecisionRubric?> = _dailyDecision.asStateFlow()
+
+    private val _dailyDecisionLoading = MutableStateFlow(false)
+    val dailyDecisionLoading: StateFlow<Boolean> = _dailyDecisionLoading.asStateFlow()
+
+    private val _dailyDecisionError = MutableStateFlow<String?>(null)
+    val dailyDecisionError: StateFlow<String?> = _dailyDecisionError.asStateFlow()
+
+    private val _smartSearchResults = MutableStateFlow<List<MealMatchResult>>(emptyList())
+    val smartSearchResults: StateFlow<List<MealMatchResult>> = _smartSearchResults.asStateFlow()
+
+    private val _smartSearchActive = MutableStateFlow(false)
+    val smartSearchActive: StateFlow<Boolean> = _smartSearchActive.asStateFlow()
+
+    private val _smartSearchLoading = MutableStateFlow(false)
+    val smartSearchLoading: StateFlow<Boolean> = _smartSearchLoading.asStateFlow()
+
+    private val _smartSearchError = MutableStateFlow<String?>(null)
+    val smartSearchError: StateFlow<String?> = _smartSearchError.asStateFlow()
+
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
     fun clearStatusBanner() {
         _statusBanner.value = null
+    }
+
+    fun showStatusMessage(message: String) {
+        _statusBanner.value = message
+    }
+
+    private fun currentWellnessSnapshot(): WellnessContextSnapshot {
+        val profile = (profileState.value as? UiState.Success)?.data
+        val todayWater = hydrationLogs.value.filter { it.dateKey == todayKey }.sumOf { it.amountMl }
+        val latestSleep = sleepLogs.value.firstOrNull { it.dateKey == todayKey }?.durationMinutes
+            ?: sleepLogs.value.firstOrNull()?.durationMinutes ?: 0
+        val todayMove = activityLogs.value.filter { it.dateKey == todayKey }.sumOf { it.durationMinutes }
+        val doneHabits = habits.value.count { it.completedDates.contains(todayKey) }
+        return WellnessContextSnapshot(
+            todayWaterMl = todayWater,
+            waterGoalMl = (profile?.waterGoalMl ?: 2000).coerceAtLeast(500),
+            latestSleepMinutes = latestSleep,
+            todayActivityMinutes = todayMove,
+            completedHabitsToday = doneHabits,
+            totalHabits = habits.value.size,
+            latestBmi = bmiLogs.value.firstOrNull()?.bmiValue
+        )
     }
 
     fun setLanguage(lang: AppLanguage) {
@@ -400,6 +451,7 @@ class WellnessViewModel(
     }
 
     fun generateAiMeals(vegetarianOnly: Boolean, budgetOnly: Boolean, replaceSlot: String? = null) {
+        if (_aiMealsLoading.value) return
         viewModelScope.launch {
             _aiMealsLoading.value = true
             _aiMealsError.value = null
@@ -412,9 +464,11 @@ class WellnessViewModel(
                     vegetarianOnly = vegetarianOnly,
                     budgetOnly = budgetOnly,
                     slotFilter = replaceSlot,
-                    dailyCount = count
+                    dailyCount = count,
+                    snapshot = currentWellnessSnapshot()
                 )
                 prefs.incrementDailyAiUsage(todayKey)
+                _aiMealsGeneratedByAi.value = true
                 if (replaceSlot != null && generated.isNotEmpty()) {
                     val replacement = generated.first()
                     val current = _aiMeals.value.toMutableList()
@@ -438,7 +492,7 @@ class WellnessViewModel(
         }
     }
 
-    fun sendChatPrompt(promptText: String) {
+    fun sendChatPrompt(promptText: String, isRetry: Boolean = false) {
         val clean = promptText.trim()
         if (clean.isBlank() || _chatLoading.value) return
 
@@ -446,23 +500,32 @@ class WellnessViewModel(
             _chatLoading.value = true
             _chatError.value = null
             _streamingAiText.value = ""
+            lastChatPrompt = clean
 
             val profile = (profileState.value as? UiState.Success)?.data
             val lang = language.value
             val saveHistory = profile?.saveChatHistory == true
             val historySnapshot = if (saveHistory) aiMessages.value else _localChatMessages.value
 
-            val userMsg = AiChatMessage(
-                id = "local_u_${System.currentTimeMillis()}",
-                userId = currentUserId,
-                role = "user",
-                content = clean,
-                language = lang.code
-            )
-            if (saveHistory) {
-                repository.addAiMessage(currentUserId, "user", clean, lang.code)
-            } else {
-                _localChatMessages.value = _localChatMessages.value + userMsg
+            val alreadyHasTrailingSameUserPrompt = isRetry &&
+                historySnapshot.lastOrNull()?.let { it.role == "user" && it.content.trim() == clean } == true
+
+            if (!alreadyHasTrailingSameUserPrompt) {
+                val userMsg = AiChatMessage(
+                    id = "local_u_${System.currentTimeMillis()}",
+                    userId = currentUserId,
+                    role = "user",
+                    content = clean,
+                    language = lang.code
+                )
+                if (saveHistory) {
+                    val writeRes = repository.addAiMessage(currentUserId, "user", clean, lang.code)
+                    if (writeRes.isFailure) {
+                        _localChatMessages.value = _localChatMessages.value + userMsg
+                    }
+                } else {
+                    _localChatMessages.value = _localChatMessages.value + userMsg
+                }
             }
 
             try {
@@ -472,24 +535,29 @@ class WellnessViewModel(
                     history = historySnapshot,
                     profile = profile,
                     language = lang,
-                    dailyCount = dailyAiUsage.value
+                    dailyCount = dailyAiUsage.value,
+                    snapshot = currentWellnessSnapshot()
                 ).collect { partial ->
                     finalReply = partial
                     _streamingAiText.value = partial
                 }
                 prefs.incrementDailyAiUsage(todayKey)
+                lastChatPrompt = null
 
                 if (finalReply.isNotBlank()) {
+                    val aiMsg = AiChatMessage(
+                        id = "local_m_${System.currentTimeMillis()}",
+                        userId = currentUserId,
+                        role = "model",
+                        content = finalReply,
+                        language = lang.code
+                    )
                     if (saveHistory) {
-                        repository.addAiMessage(currentUserId, "model", finalReply, lang.code)
+                        val replyRes = repository.addAiMessage(currentUserId, "model", finalReply, lang.code)
+                        if (replyRes.isFailure) {
+                            _localChatMessages.value = _localChatMessages.value + aiMsg
+                        }
                     } else {
-                        val aiMsg = AiChatMessage(
-                            id = "local_m_${System.currentTimeMillis()}",
-                            userId = currentUserId,
-                            role = "model",
-                            content = finalReply,
-                            language = lang.code
-                        )
                         _localChatMessages.value = _localChatMessages.value + aiMsg
                     }
                 }
@@ -504,8 +572,14 @@ class WellnessViewModel(
         }
     }
 
+    fun retryLastChatPrompt() {
+        val last = lastChatPrompt ?: return
+        sendChatPrompt(last, isRetry = true)
+    }
+
     fun clearChatHistory() {
         viewModelScope.launch {
+            lastChatPrompt = null
             _localChatMessages.value = emptyList()
             _chatError.value = null
             repository.clearAiMessages(currentUserId)
@@ -513,6 +587,7 @@ class WellnessViewModel(
     }
 
     fun generateWeeklyPlan() {
+        if (_weeklyPlanLoading.value) return
         viewModelScope.launch {
             _weeklyPlanLoading.value = true
             _weeklyPlanError.value = null
@@ -521,7 +596,8 @@ class WellnessViewModel(
                 val (plan, _) = aiService.generateWeeklyPlan(
                     profile = profile,
                     language = language.value,
-                    dailyCount = dailyAiUsage.value
+                    dailyCount = dailyAiUsage.value,
+                    snapshot = currentWellnessSnapshot()
                 )
                 prefs.incrementDailyAiUsage(todayKey)
                 val saveRes = repository.saveWeeklyPlan(currentUserId, plan)
@@ -536,6 +612,65 @@ class WellnessViewModel(
                 _weeklyPlanLoading.value = false
             }
         }
+    }
+
+    fun runDailyWellnessDecision() {
+        if (_dailyDecisionLoading.value) return
+        viewModelScope.launch {
+            _dailyDecisionLoading.value = true
+            _dailyDecisionError.value = null
+            try {
+                val profile = (profileState.value as? UiState.Success)?.data
+                val rubric = aiService.assessDailyWellness(
+                    profile = profile,
+                    snapshot = currentWellnessSnapshot(),
+                    language = language.value,
+                    dailyCount = dailyAiUsage.value
+                )
+                prefs.incrementDailyAiUsage(todayKey)
+                _dailyDecision.value = rubric
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _dailyDecisionError.value = e.localizedMessage ?: "Failed to assess daily wellness"
+            } finally {
+                _dailyDecisionLoading.value = false
+            }
+        }
+    }
+
+    fun runSmartFoodMatch(query: String, candidates: List<MealSuggestion>) {
+        val clean = query.trim()
+        if (clean.isBlank() || _smartSearchLoading.value) return
+        viewModelScope.launch {
+            _smartSearchLoading.value = true
+            _smartSearchError.value = null
+            try {
+                val profile = (profileState.value as? UiState.Success)?.data
+                val matched = aiService.smartSearchMeals(
+                    query = clean,
+                    candidates = candidates,
+                    profile = profile,
+                    language = language.value,
+                    dailyCount = dailyAiUsage.value
+                )
+                prefs.incrementDailyAiUsage(todayKey)
+                _smartSearchResults.value = matched
+                _smartSearchActive.value = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _smartSearchError.value = e.localizedMessage ?: "Failed to match meals"
+            } finally {
+                _smartSearchLoading.value = false
+            }
+        }
+    }
+
+    fun clearSmartFoodMatch() {
+        _smartSearchResults.value = emptyList()
+        _smartSearchActive.value = false
+        _smartSearchError.value = null
     }
 
     fun updateWeeklyDayEntry(plan: WeeklyWellnessPlan, dayIndex: Int, updated: WeeklyDayEntry) {
